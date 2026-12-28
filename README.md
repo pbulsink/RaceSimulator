@@ -6,7 +6,7 @@ viable product and growing toward rich, data-driven race simulation
 recent races, etc.).
 
 [![CI](https://github.com/pbulsink/RaceSimulator/actions/workflows/ci.yml/badge.svg)](https://github.com/pbulsink/RaceSimulator/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)
+![Python](https://img.shields.io/badge/python-3.11%20--%203.15-blue)
 
 ## What the MVP simulates
 
