@@ -1,0 +1,107 @@
+"""Tests for race persistence (save/load/lookup)."""
+
+import numpy as np
+import pytest
+
+from race_simulator.persistence import (
+    find_races,
+    latest_race,
+    load_race,
+    resolve_race_choice,
+    save_race,
+)
+from race_simulator.simulate import RaceConfig, simulate_race
+
+
+@pytest.fixture
+def two_races(tmp_path):
+    rng = np.random.default_rng(42)
+    cfg = RaceConfig()
+    results = [simulate_race(rng, cfg) for _ in range(2)]
+    for i, res in enumerate(results):
+        save_race(tmp_path, seed=42, index=i, results=res, config=cfg)
+    return tmp_path, results
+
+
+def test_save_creates_npz_and_index(two_races):
+    directory, _ = two_races
+    races = find_races(directory)
+    assert len(races) == 2
+    assert (directory / "index.json").exists()
+
+
+def test_round_trip_preserves_data(two_races):
+    directory, results = two_races
+    for i, res in enumerate(results):
+        loaded = load_race(find_races(directory)[i])
+        np.testing.assert_allclose(loaded["lap_times"], res["lap_times"])
+        np.testing.assert_allclose(loaded["total_time"], res["total_time"])
+        np.testing.assert_allclose(loaded["base_pace"], res["base_pace"])
+        np.testing.assert_array_equal(loaded["positions"], res["positions"])
+        for car in range(len(res["pit_strategies"])):
+            np.testing.assert_array_equal(
+                loaded["pit_strategies"][car], res["pit_strategies"][car]
+            )
+
+
+def test_round_trip_preserves_config(two_races):
+    directory, _ = two_races
+    loaded = load_race(find_races(directory)[0])
+    assert loaded["config"] == RaceConfig()
+
+
+def test_find_races_sorted(two_races):
+    directory, _ = two_races
+    races = find_races(directory)
+    assert races[0].name < races[1].name
+
+
+def test_latest_race(two_races):
+    directory, _ = two_races
+    latest = latest_race(directory)
+    assert latest is not None
+    assert latest.name == "race_42_0001.npz"
+
+
+def test_latest_race_empty_dir(tmp_path):
+    assert latest_race(tmp_path) is None
+    assert find_races(tmp_path) == []
+
+
+def test_resolve_none_picks_latest(two_races):
+    directory, _ = two_races
+    assert resolve_race_choice(directory, None).name == "race_42_0001.npz"
+
+
+def test_resolve_none_raises_when_empty(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        resolve_race_choice(tmp_path, None)
+
+
+def test_resolve_by_index(two_races):
+    directory, _ = two_races
+    assert resolve_race_choice(directory, 0).name == "race_42_0000.npz"
+    assert resolve_race_choice(directory, 1).name == "race_42_0001.npz"
+
+
+def test_resolve_by_index_missing(tmp_path):
+    with pytest.raises(KeyError):
+        resolve_race_choice(tmp_path, 5)
+
+
+def test_resolve_by_filename(two_races):
+    directory, _ = two_races
+    assert resolve_race_choice(directory, "race_42_0000.npz").name == (
+        "race_42_0000.npz"
+    )
+
+
+def test_resolve_by_absolute_path(two_races):
+    directory, _ = two_races
+    path = directory / "race_42_0001.npz"
+    assert resolve_race_choice(directory, str(path)) == path
+
+
+def test_resolve_missing_filename(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        resolve_race_choice(tmp_path, "nope.npz")

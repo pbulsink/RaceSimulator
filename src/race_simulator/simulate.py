@@ -1,0 +1,150 @@
+"""Core race simulation.
+
+MVP model (see docs/simulation-model.md for the full description):
+
+- Each car draws a fixed base pace ~ Normal(100 s, 2 s) once per race.
+- Every lap adds a small timing jitter ~ Normal(0, 0.5 s).
+- Tires last at most ``max_tire_laps``; a pit stop adds ``pit_cost_seconds``
+  to that lap's time. With 60 laps and a 25-lap limit every car makes
+  exactly 2 stops (3 stints), with stint lengths in [10, 25].
+- Pit laps per stint are drawn uniformly within the legal windows.
+- Cars pass each other freely (no overtaking/following delays yet).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class RaceConfig:
+    n_cars: int = 22
+    n_laps: int = 60
+    base_mean_seconds: float = 100.0
+    base_sd_seconds: float = 2.0
+    lap_jitter_sd_seconds: float = 0.5
+    max_tire_laps: int = 25
+    pit_cost_seconds: float = 20.0
+
+
+def n_stints(n_laps: int, max_tire_laps: int) -> int:
+    """Minimum number of stints needed to cover the race distance."""
+    return int(np.ceil(n_laps / max_tire_laps))
+
+
+def pit_laps(rng: np.random.Generator, n_laps: int, config: RaceConfig) -> np.ndarray:
+    """Random pit strategy for one car: the lap on which it pits each stint.
+
+    Stint lengths must each be at most `max_tire_laps` and sum exactly to
+    `n_laps`. With 60 laps and a 25-lap limit, that means 3 stints (2 stops),
+    with every stint in [n_laps - 2*max, max] = [10, 25]. We sample stint 1
+    uniformly, then stint 2 within the window that keeps stint 3 legal.
+    """
+    max_laps = config.max_tire_laps
+    stints_wanted = n_stints(n_laps, max_laps)
+    lo_stint = max(1, n_laps - (stints_wanted - 1) * max_laps)  # 10
+
+    while True:
+        stints = []
+        remaining = n_laps
+        feasible = True
+        for i in range(stints_wanted - 1):
+            left = stints_wanted - i - 1
+            lo = max(lo_stint, remaining - left * max_laps)
+            hi = min(max_laps, remaining - left * lo_stint)
+            if lo > hi:
+                feasible = False
+                break
+            s = int(rng.integers(lo, hi + 1))
+            stints.append(s)
+            remaining -= s
+        if feasible:
+            stints.append(remaining)
+            return np.cumsum(stints[:-1])  # pit laps only, final stint excluded
+
+
+def race_results(
+    rng: np.random.Generator, config: RaceConfig = RaceConfig(), seed: int | None = None
+) -> dict:
+    """Simulate a single race.
+
+    Thin wrapper around :func:`simulate_race` that records the ``seed`` used,
+    so callers (e.g. the persistence layer) can tag saved races.
+    """
+    results = simulate_race(rng, config)
+    if seed is not None:
+        results["seed"] = seed
+    return results
+
+
+def simulate_race(rng: np.random.Generator, config: RaceConfig = RaceConfig()) -> dict:
+    """Simulate a single race. Returns a dict of arrays indexed by car,
+    plus the per-lap lap-time matrix."""
+    n = config.n_cars
+    laps = config.n_laps
+    max_laps = config.max_tire_laps
+
+    base_pace = rng.normal(config.base_mean_seconds, config.base_sd_seconds, size=n)
+    total_time = np.zeros(n)
+    lap_times = np.full((n, laps), np.nan)
+
+    # Per-car random pit strategies.
+    pit_strategies = [pit_laps(rng, laps, config) for _ in range(n)]
+
+    for lap_index in range(laps):
+        lap = lap_index + 1
+        jitter = rng.normal(0.0, config.lap_jitter_sd_seconds, size=n)
+        lap_time = base_pace + jitter
+
+        for car in range(n):
+            if lap in pit_strategies[car]:
+                lap_time[car] += config.pit_cost_seconds
+
+        total_time += lap_time
+        lap_times[:, lap_index] = lap_time
+
+    return {
+        "base_pace": base_pace,
+        "total_time": total_time,
+        "lap_times": lap_times,
+        "pit_strategies": pit_strategies,
+        "positions": np.argsort(np.argsort(total_time)),  # 0 = winner
+    }
+
+
+def simulate_many(n_races: int, seed: int = 42, config: RaceConfig = RaceConfig()) -> dict:
+    """Simulate `n_races` races. Returns aggregate arrays across races.
+
+    The last simulated race is included under the ``"result"`` key, and all
+    pit strategies under ``"all_pit_strategies"``, so callers can plot
+    details of the ensemble (e.g. the movie source race or pit histograms).
+    """
+    rng = np.random.default_rng(seed)
+
+    totals = np.full((n_races, config.n_cars), np.nan)
+    avg_lap = np.full((n_races, config.n_cars), np.nan)
+    stops = np.full((n_races, config.n_cars), np.nan)
+    positions = np.full((n_races, config.n_cars), np.nan)
+    all_results: list[dict] = []
+    all_pit_strategies: list[list[np.ndarray]] = []
+
+    for r in range(n_races):
+        res = simulate_race(rng, config)
+        all_results.append(res)
+        all_pit_strategies.append(res["pit_strategies"])
+        totals[r] = res["total_time"]
+        avg_lap[r] = res["total_time"] / config.n_laps
+        positions[r] = res["positions"]
+        stops[r] = [len(s) for s in res["pit_strategies"]]
+
+    return {
+        "totals": totals,
+        "avg_lap": avg_lap,
+        "stops": stops,
+        "positions": positions,
+        "all_results": all_results,  # every simulated race, for saving/movie
+        "result": all_results[-1],   # the last simulated race, for detailed plots
+        "all_pit_strategies": all_pit_strategies,
+    }

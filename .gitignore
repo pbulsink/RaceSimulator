@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+
+# uv lockfile: committed for reproducible app runs, ignored for libraries.
+# This is an application, so keep uv.lock tracked (remove this line if it
+# ever becomes a library).
+# uv.lock
+
+# Test / coverage artifacts
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Generated simulation output (plots, CSVs, movies, saved races)
+output/
+*.png
+*.csv
+*.mp4
+*.gif
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.posit/

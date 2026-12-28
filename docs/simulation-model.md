@@ -1,0 +1,73 @@
+# Simulation model
+
+This document describes the race model implemented in the MVP, and the
+plan for extending it.
+
+## Current model (MVP)
+
+The simulation models a 60-lap race with 22 cars on a circular track.
+Each car is fully characterized by two random quantities drawn at the
+start of the race, plus a per-lap timing noise term:
+
+| Quantity | Distribution | Notes |
+|---|---|---|
+| Base pace | Normal(100 s, 2 s) | Drawn once per car per race; the car's "skill" |
+| Lap jitter | Normal(0, 0.5 s) | Drawn independently every lap |
+
+A car's lap time is `base_pace + jitter`, plus 20 s on any lap where it
+pits.
+
+### Tire rules
+
+- A set of tires may be used for **at most 25 laps**.
+- A pit stop adds **20 seconds** to the lap on which it occurs.
+- With 60 laps and a 25-lap limit, every car must make exactly **2 stops**
+  (3 stints). Stint lengths are therefore in `[10, 25]` and sum to 60.
+
+### Pit strategy
+
+Each car's pit strategy is drawn randomly: stint lengths are sampled
+uniformly from the legal windows (the first stint uniformly in `[10, 25]`,
+the second within the range that keeps the third stint legal). Pit laps
+are the cumulative stint lengths. No strategy is "optimal" yet because
+pitting has no performance benefit in the MVP beyond avoiding a tire
+violation — it only costs time.
+
+### Simplifications
+
+- Cars pass each other freely; there are no overtaking delays, no
+  following/drafting effects, and no position blocking.
+- All cars are identical apart from base pace; no team, car, or driver
+  differences.
+- No fuel load effects, no tire degradation curves, no weather, no
+  safety cars / yellow / blue flags.
+- The track is a circle; lap times are independent of track position.
+
+## Planned extensions
+
+In rough order of implementation:
+
+1. **Tire compounds**: different tires with different pace penalties,
+   degradation rates, and optimal stint lengths — giving pit strategy a
+   real optimization problem.
+2. **Overtaking and following**: delay when following closely, drafting,
+   DRS-like overtaking aid.
+3. **Fuel load**: lap time improves as fuel burns off.
+4. **Race control**: yellow flags, safety cars (field bunching, reduced
+   speed), blue flags for lapped cars.
+5. **Data-driven inputs**: per-track, per-driver, per-car, and per-tire
+   performance characteristics estimated from practice and recent races.
+
+## Key parameters
+
+All parameters live in `race_simulator.simulate.RaceConfig`:
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `n_cars` | 22 | Grid size |
+| `n_laps` | 60 | Race distance |
+| `base_mean_seconds` | 100.0 | Mean base lap time |
+| `base_sd_seconds` | 2.0 | Spread of car skill |
+| `lap_jitter_sd_seconds` | 0.5 | Per-lap timing noise |
+| `max_tire_laps` | 25 | Tire life limit |
+| `pit_cost_seconds` | 20.0 | Time lost per pit stop |
