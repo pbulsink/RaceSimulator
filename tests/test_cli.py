@@ -147,8 +147,8 @@ def test_cli_movie_from_saved_race(monkeypatch, tmp_path, movie_name):
     The renderer picks MP4 when ffmpeg is available and falls back to GIF
     otherwise; either output is acceptable.
     """
-    import race_simulator.movie as movie_mod
     import race_simulator.__main__ as cli_mod
+    import race_simulator.movie as movie_mod
 
     use_mp4 = movie_name == "race.mp4"
     monkeypatch.setattr(movie_mod, "_has_ffmpeg", lambda: use_mp4)

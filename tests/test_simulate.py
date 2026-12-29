@@ -75,8 +75,9 @@ def test_simulate_race_pit_cost_applied_once_per_stop():
         stops = len(res["pit_strategies"][car])
         # Each pit lap must have the pit cost added exactly once.
         pit_lap_times = res["lap_times"][car, np.array(res["pit_strategies"][car]) - 1]
+        floor = cfg.base_mean_seconds - cfg.base_sd_seconds * 4
         for t in pit_lap_times:
-            assert t > cfg.base_mean_seconds - cfg.base_sd_seconds * 4 + cfg.pit_cost_seconds / 2
+            assert t > floor + cfg.pit_cost_seconds / 2
         # Total time equals base pace * laps + jitter + stops * cost, in
         # expectation; check exact arithmetic consistency instead.
         jitter_only = res["lap_times"][car].sum() - stops * cfg.pit_cost_seconds
@@ -130,7 +131,9 @@ def test_simulate_many_records_per_race_seeds():
     # Each race is reproducible from its own recorded seed alone.
     for i, seed in enumerate(out["seeds"]):
         res = race_results(np.random.default_rng(seed))
-        np.testing.assert_array_equal(res["total_time"], out["all_results"][i]["total_time"])
+        np.testing.assert_array_equal(
+            res["total_time"], out["all_results"][i]["total_time"]
+        )
 
 
 def test_avg_lap_matches_total_over_laps():

@@ -99,7 +99,9 @@ def render_movie(
         laps_done = np.array([np.searchsorted(boundaries[c], t, side="right") - 1
                               for c in range(n_cars)])
         leader = int(np.argmax(laps_done))
-        leader_text.set_text(f"Race time: {t / 60:.1f} min   Leader: Car {leader + 1:02d}")
+        leader_text.set_text(
+            f"Race time: {t / 60:.1f} min   Leader: Car {leader + 1:02d}"
+        )
 
         fig.canvas.draw()
         fig.savefig(frames_dir / f"frame_{frame:05d}.png", dpi=100)

@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+
+- Each race in an ensemble is now drawn from its own RNG stream derived
+  deterministically from `--seed`; the RNG draw order across the ensemble is
+  therefore different from 0.1.0, and aggregate results are not comparable
+  across this boundary.
+- `race_results.csv` now describes the last simulated race of the ensemble
+  instead of a duplicate draw of the first race.
+- Saved race files are named `race_<index>.npz` and record the true per-race
+  seed inside the file, so every saved race is exactly reproducible.
+
+### Added
+
+- `--race-seed` CLI option to vary the detailed race independently of the
+  ensemble (defaults to `--seed`).
+- `derive_race_seeds()` in `race_simulator.simulate`.
+- ruff and mypy checks in CI.
+
+## [0.1.0]
+
+### Added
+
+- Initial MVP: simulate 22-car F1-style races on a circular track with base
+  pace, per-lap jitter, and tire/pit-stop strategies.
+- CLI (`race-simulate`) with ensemble statistics, results table, average
+  lap-time and pit-stop plots, and an animated race movie (MP4 via ffmpeg,
+  GIF fallback).
+- Persistence of races as `.npz` files with an index, so the movie can be
+  rendered from any previously saved race.
+
+[Unreleased]: https://github.com/pbulsink/RaceSimulator/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/pbulsink/RaceSimulator/releases/tag/v0.1.0

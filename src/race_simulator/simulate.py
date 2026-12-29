@@ -84,7 +84,6 @@ def simulate_race(rng: np.random.Generator, config: RaceConfig = RaceConfig()) -
     plus the per-lap lap-time matrix."""
     n = config.n_cars
     laps = config.n_laps
-    max_laps = config.max_tire_laps
 
     base_pace = rng.normal(config.base_mean_seconds, config.base_sd_seconds, size=n)
     total_time = np.zeros(n)
@@ -125,7 +124,9 @@ def derive_race_seeds(seed: int, n_races: int) -> list[int]:
     return [int(c.generate_state(1, dtype=np.uint64)[0]) for c in children]
 
 
-def simulate_many(n_races: int, seed: int = 42, config: RaceConfig = RaceConfig()) -> dict:
+def simulate_many(
+    n_races: int, seed: int = 42, config: RaceConfig = RaceConfig()
+) -> dict:
     """Simulate `n_races` races. Returns aggregate arrays across races.
 
     Each race is drawn from its own RNG stream seeded via
