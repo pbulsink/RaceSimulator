@@ -2,9 +2,16 @@
 
 from race_simulator.simulate import (
     RaceConfig,
+    derive_race_seeds,
     race_results,
     simulate_many,
     simulate_race,
 )
 
-__all__ = ["RaceConfig", "race_results", "simulate_many", "simulate_race"]
+__all__ = [
+    "RaceConfig",
+    "derive_race_seeds",
+    "race_results",
+    "simulate_many",
+    "simulate_race",
+]

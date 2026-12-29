@@ -23,5 +23,16 @@ packages = ["src/race_simulator"]
 
 [dependency-groups]
 dev = [
+    "mypy>=2.5.0",
     "pytest>=8.0",
+    "ruff>=0.17.8",
 ]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+ignore_missing_imports = true

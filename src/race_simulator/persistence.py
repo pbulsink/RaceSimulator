@@ -3,11 +3,14 @@
 Each simulated race is stored as a ``.npz`` file so that heavy artifacts
 (most notably the race movie) can be rendered from *any* previously
 simulated race, not only the one produced by the current run. Files are
-named ``race_<seed>_<index>.npz`` and sorted lexicographically; when no
-explicit choice is made, the most recently modified file is used.
+named ``race_<index>.npz`` and sorted lexicographically; when no explicit
+choice is made, the most recently modified file is used.
 
-An ``index`` file (``index.json``) maps every race file to its seed,
-car count, and simulation parameters.
+The seed recorded inside each file is the true RNG seed that produced that
+race, so a saved race can be reproduced exactly by re-simulating it with
+:func:`race_simulator.simulate.race_results` and that seed. An ``index``
+file (``index.json``) maps every race file to its seed, car count, and
+simulation parameters.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ import numpy as np
 
 from race_simulator.simulate import RaceConfig
 
-RACE_FILE_TEMPLATE = "race_{seed}_{index:04d}.npz"
+RACE_FILE_TEMPLATE = "race_{index:04d}.npz"
 INDEX_FILENAME = "index.json"
 
 
@@ -43,6 +46,8 @@ def save_race(
         RNG seed used for this race.
     index:
         Race index within the run (used in the filename for sorting).
+        The ``seed`` is stored inside the file, not in the filename,
+        because ensemble races carry individually derived seeds.
     results:
         Dict as returned by :func:`race_simulator.simulate.simulate_race`.
     config:
@@ -115,7 +120,9 @@ def load_race(path: str | Path) -> dict:
             "total_time": data["total_time"],
             "lap_times": data["lap_times"],
             "positions": data["positions"],
-            "pit_strategies": [data["pit_strategy"][i] for i in range(len(data["pit_strategy"]))],
+            "pit_strategies": [
+            data["pit_strategy"][i] for i in range(len(data["pit_strategy"]))
+        ],
             "seed": int(data["seed"]),
             "race_index": int(data["race_index"]),
             "config": RaceConfig(**config),

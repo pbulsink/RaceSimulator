@@ -40,9 +40,8 @@ def plot_pit_stops(results: dict, out_path: str | Path) -> Path:
     # stops[r, car] is the number of stops; recover lap numbers from the
     # per-race strategies recorded during the run.
     strategies = results["all_pit_strategies"]  # list of length n_races
-    n_races = len(strategies)
     fig, ax = plt.subplots(figsize=(10, 6))
-    bins = np.arange(0, 61, 1)
+    bins: list[float] = list(np.arange(0, 61, 1))
     for car_idx in range(results["avg_lap"].shape[1]):
         all_laps = [s[car_idx] for s in strategies]
         flat = [lap for laps in all_laps for lap in laps]
@@ -52,20 +51,6 @@ def plot_pit_stops(results: dict, out_path: str | Path) -> Path:
     ax.set_ylabel("Count")
     ax.set_title("Pit stop strategy distribution (all simulated races)")
     ax.legend(fontsize=7, ncol=6)
-    fig.tight_layout()
-    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=150)
-    plt.close(fig)
-    return Path(out_path)
-    fig, ax = plt.subplots(figsize=(10, 6))
-    bins = np.arange(0, 61, 1)
-    for car_idx, laps in enumerate(strategies):
-        ax.hist(laps, bins=bins, histtype="step", lw=1.5,
-                label=f"Car {car_idx + 1:02d}")
-    ax.set_xlabel("Lap number of pit stop")
-    ax.set_ylabel("Number of cars")
-    ax.set_title("Pit stop strategy distribution")
-    ax.legend(fontsize=8, ncol=4)
     fig.tight_layout()
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150)
