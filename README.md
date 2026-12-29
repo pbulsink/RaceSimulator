@@ -48,7 +48,8 @@ an animated GIF via Pillow otherwise.
 
 | Option | Default | Description |
 |---|---|---|
-| `--seed` | 42 | RNG seed |
+| `--seed` | 42 | RNG seed for the ensemble of races |
+| `--race-seed` | `--seed` | RNG seed for the detailed race in `race_results.csv` |
 | `--n-races` | 200 | Races for aggregate statistics |
 | `--speed` | 50.0 | Movie speed (simulated seconds per second) |
 | `--movie-from` | latest saved race | Race index or filename for the movie source |
