@@ -5,6 +5,7 @@ import pytest
 
 from race_simulator.simulate import (
     RaceConfig,
+    derive_race_seeds,
     n_stints,
     pit_laps,
     race_results,
@@ -107,6 +108,29 @@ def test_simulate_many_shapes_and_reproducibility():
     assert a["positions"].shape == (5, cfg.n_cars)
     assert len(a["all_results"]) == 5
     assert a["result"] is a["all_results"][-1]
+
+
+def test_derive_race_seeds_deterministic_and_distinct():
+    seeds_a = derive_race_seeds(42, 5)
+    seeds_b = derive_race_seeds(42, 5)
+    assert seeds_a == seeds_b
+    assert len(set(seeds_a)) == 5  # independent streams per race
+
+
+def test_derive_race_seeds_stable_prefix():
+    """The first k seeds of a longer run match a shorter run (prefix-stable)."""
+    short = derive_race_seeds(42, 3)
+    long = derive_race_seeds(42, 10)
+    assert long[:3] == short
+
+
+def test_simulate_many_records_per_race_seeds():
+    out = simulate_many(4, seed=7)
+    assert out["seeds"] == derive_race_seeds(7, 4)
+    # Each race is reproducible from its own recorded seed alone.
+    for i, seed in enumerate(out["seeds"]):
+        res = race_results(np.random.default_rng(seed))
+        np.testing.assert_array_equal(res["total_time"], out["all_results"][i]["total_time"])
 
 
 def test_avg_lap_matches_total_over_laps():

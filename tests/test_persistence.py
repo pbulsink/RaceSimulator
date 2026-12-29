@@ -60,7 +60,7 @@ def test_latest_race(two_races):
     directory, _ = two_races
     latest = latest_race(directory)
     assert latest is not None
-    assert latest.name == "race_42_0001.npz"
+    assert latest.name == "race_0001.npz"
 
 
 def test_latest_race_empty_dir(tmp_path):
@@ -70,7 +70,7 @@ def test_latest_race_empty_dir(tmp_path):
 
 def test_resolve_none_picks_latest(two_races):
     directory, _ = two_races
-    assert resolve_race_choice(directory, None).name == "race_42_0001.npz"
+    assert resolve_race_choice(directory, None).name == "race_0001.npz"
 
 
 def test_resolve_none_raises_when_empty(tmp_path):
@@ -80,8 +80,8 @@ def test_resolve_none_raises_when_empty(tmp_path):
 
 def test_resolve_by_index(two_races):
     directory, _ = two_races
-    assert resolve_race_choice(directory, 0).name == "race_42_0000.npz"
-    assert resolve_race_choice(directory, 1).name == "race_42_0001.npz"
+    assert resolve_race_choice(directory, 0).name == "race_0000.npz"
+    assert resolve_race_choice(directory, 1).name == "race_0001.npz"
 
 
 def test_resolve_by_index_missing(tmp_path):
@@ -91,14 +91,14 @@ def test_resolve_by_index_missing(tmp_path):
 
 def test_resolve_by_filename(two_races):
     directory, _ = two_races
-    assert resolve_race_choice(directory, "race_42_0000.npz").name == (
-        "race_42_0000.npz"
+    assert resolve_race_choice(directory, "race_0000.npz").name == (
+        "race_0000.npz"
     )
 
 
 def test_resolve_by_absolute_path(two_races):
     directory, _ = two_races
-    path = directory / "race_42_0001.npz"
+    path = directory / "race_0001.npz"
     assert resolve_race_choice(directory, str(path)) == path
 
 

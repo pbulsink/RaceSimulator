@@ -114,23 +114,36 @@ def simulate_race(rng: np.random.Generator, config: RaceConfig = RaceConfig()) -
     }
 
 
+def derive_race_seeds(seed: int, n_races: int) -> list[int]:
+    """Deterministically derive the per-race seeds of an ensemble of
+    ``n_races`` races started from ``seed``.
+
+    Every race gets its own independent RNG stream, so any single race is
+    reproducible from its recorded seed alone.
+    """
+    children = np.random.SeedSequence(seed).spawn(n_races)
+    return [int(c.generate_state(1, dtype=np.uint64)[0]) for c in children]
+
+
 def simulate_many(n_races: int, seed: int = 42, config: RaceConfig = RaceConfig()) -> dict:
     """Simulate `n_races` races. Returns aggregate arrays across races.
 
-    The last simulated race is included under the ``"result"`` key, and all
-    pit strategies under ``"all_pit_strategies"``, so callers can plot
-    details of the ensemble (e.g. the movie source race or pit histograms).
+    Each race is drawn from its own RNG stream seeded via
+    :func:`derive_race_seeds`, and the per-race seeds are recorded under the
+    ``"seeds"`` key. The last simulated race is included under the ``"result"``
+    key, and all pit strategies under ``"all_pit_strategies"``, so callers can
+    plot details of the ensemble (e.g. the movie source race or pit histograms).
     """
-    rng = np.random.default_rng(seed)
-
     totals = np.full((n_races, config.n_cars), np.nan)
     avg_lap = np.full((n_races, config.n_cars), np.nan)
     stops = np.full((n_races, config.n_cars), np.nan)
     positions = np.full((n_races, config.n_cars), np.nan)
     all_results: list[dict] = []
     all_pit_strategies: list[list[np.ndarray]] = []
+    seeds = derive_race_seeds(seed, n_races)
 
     for r in range(n_races):
+        rng = np.random.default_rng(seeds[r])
         res = simulate_race(rng, config)
         all_results.append(res)
         all_pit_strategies.append(res["pit_strategies"])
@@ -147,4 +160,5 @@ def simulate_many(n_races: int, seed: int = 42, config: RaceConfig = RaceConfig(
         "all_results": all_results,  # every simulated race, for saving/movie
         "result": all_results[-1],   # the last simulated race, for detailed plots
         "all_pit_strategies": all_pit_strategies,
+        "seeds": seeds,              # per-race RNG seeds, for reproducible saves
     }
