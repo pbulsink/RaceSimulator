@@ -9,6 +9,11 @@ MVP model (see docs/simulation-model.md for the full description):
   exactly 2 stops (3 stints), with stint lengths in [10, 25].
 - Pit laps per stint are drawn uniformly within the legal windows.
 - Cars pass each other freely (no overtaking/following delays yet).
+
+All randomness comes from a single RNG stream consumed in a fixed, documented
+order (see the ``Rng`` class and docs/simulation-model.md). The order is part
+of the reproducibility contract: a given seed always produces the same race,
+and changing the order of draws must be a deliberate, visible diff.
 """
 
 from __future__ import annotations
@@ -34,13 +39,51 @@ def n_stints(n_laps: int, max_tire_laps: int) -> int:
     return int(np.ceil(n_laps / max_tire_laps))
 
 
-def pit_laps(rng: np.random.Generator, n_laps: int, config: RaceConfig) -> np.ndarray:
+class Rng:
+    """Thin wrapper naming each RNG draw stream of the simulation.
+
+    All randomness in the simulation flows through a single
+    :class:`numpy.random.Generator`, and each method below owns exactly one
+    draw site. The *order* in which these methods are called during
+    :func:`simulate_race` is the documented draw-order contract:
+
+    1. :meth:`base_pace` — once per race, one draw for all cars.
+    2. :func:`pit_laps` — once per car, in car order (rejection sampling, so
+       the number of draws varies with the seed).
+    3. :meth:`jitter` — once per lap, in lap order.
+
+    The wrapper is deliberately thin: it does not abstract strategies or
+    cache anything, it just makes the contract reviewable in the diff instead
+    of inferred from reading the simulation code.
+    """
+
+    def __init__(self, generator: np.random.Generator) -> None:
+        self._rng = generator
+
+    def base_pace(self, config: RaceConfig) -> np.ndarray:
+        """One draw of the base pace for all cars: Normal(mean, sd, size=n)."""
+        return self._rng.normal(
+            config.base_mean_seconds, config.base_sd_seconds, size=config.n_cars
+        )
+
+    def jitter(self, config: RaceConfig) -> np.ndarray:
+        """Per-lap timing jitter for all cars: Normal(0, jitter_sd, size=n)."""
+        return self._rng.normal(
+            0.0, config.lap_jitter_sd_seconds, size=config.n_cars
+        )
+
+
+def pit_laps(rng: Rng, n_laps: int, config: RaceConfig) -> np.ndarray:
     """Random pit strategy for one car: the lap on which it pits each stint.
 
     Stint lengths must each be at most `max_tire_laps` and sum exactly to
     `n_laps`. With 60 laps and a 25-lap limit, that means 3 stints (2 stops),
     with every stint in [n_laps - 2*max, max] = [10, 25]. We sample stint 1
     uniformly, then stint 2 within the window that keeps stint 3 legal.
+
+    This uses rejection sampling, so the number of draws consumed depends on
+    the seed, not on anything structural — see the draw-order contract on
+    :class:`Rng`.
     """
     max_laps = config.max_tire_laps
     stints_wanted = n_stints(n_laps, max_laps)
@@ -57,7 +100,7 @@ def pit_laps(rng: np.random.Generator, n_laps: int, config: RaceConfig) -> np.nd
             if lo > hi:
                 feasible = False
                 break
-            s = int(rng.integers(lo, hi + 1))
+            s = int(rng._rng.integers(lo, hi + 1))
             stints.append(s)
             remaining -= s
         if feasible:
@@ -66,7 +109,9 @@ def pit_laps(rng: np.random.Generator, n_laps: int, config: RaceConfig) -> np.nd
 
 
 def race_results(
-    rng: np.random.Generator, config: RaceConfig = RaceConfig(), seed: int | None = None
+    rng: Rng | np.random.Generator,
+    config: RaceConfig = RaceConfig(),
+    seed: int | None = None,
 ) -> dict:
     """Simulate a single race.
 
@@ -79,13 +124,23 @@ def race_results(
     return results
 
 
-def simulate_race(rng: np.random.Generator, config: RaceConfig = RaceConfig()) -> dict:
+def simulate_race(
+    rng: Rng | np.random.Generator, config: RaceConfig = RaceConfig()
+) -> dict:
     """Simulate a single race. Returns a dict of arrays indexed by car,
-    plus the per-lap lap-time matrix."""
+    plus the per-lap lap-time matrix.
+
+    Draws from the RNG in the fixed order documented on :class:`Rng`:
+    base paces for all cars, then per-car pit strategies, then per-lap
+    jitter. A bare :class:`numpy.random.Generator` is accepted for
+    convenience and wrapped automatically.
+    """
+    if not isinstance(rng, Rng):
+        rng = Rng(rng)
     n = config.n_cars
     laps = config.n_laps
 
-    base_pace = rng.normal(config.base_mean_seconds, config.base_sd_seconds, size=n)
+    base_pace = rng.base_pace(config)
     total_time = np.zeros(n)
     lap_times = np.full((n, laps), np.nan)
 
@@ -94,7 +149,7 @@ def simulate_race(rng: np.random.Generator, config: RaceConfig = RaceConfig()) -
 
     for lap_index in range(laps):
         lap = lap_index + 1
-        jitter = rng.normal(0.0, config.lap_jitter_sd_seconds, size=n)
+        jitter = rng.jitter(config)
         lap_time = base_pace + jitter
 
         for car in range(n):

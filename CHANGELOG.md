@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ensemble (defaults to `--seed`).
 - `derive_race_seeds()` in `race_simulator.simulate`.
 - ruff and mypy checks in CI.
+- `Rng` wrapper in `race_simulator.simulate` naming each draw stream, and a
+  documented RNG draw-order contract in `docs/simulation-model.md` with
+  reproducibility tests.
 
 ## [0.1.0]
 

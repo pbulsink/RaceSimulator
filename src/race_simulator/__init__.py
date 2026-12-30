@@ -2,6 +2,7 @@
 
 from race_simulator.simulate import (
     RaceConfig,
+    Rng,
     derive_race_seeds,
     race_results,
     simulate_many,
@@ -10,6 +11,7 @@ from race_simulator.simulate import (
 
 __all__ = [
     "RaceConfig",
+    "Rng",
     "derive_race_seeds",
     "race_results",
     "simulate_many",
