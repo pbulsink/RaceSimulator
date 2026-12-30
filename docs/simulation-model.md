@@ -43,6 +43,29 @@ violation — it only costs time.
   safety cars / yellow / blue flags.
 - The track is a circle; lap times are independent of track position.
 
+## RNG draw order
+
+All randomness comes from a **single** `numpy.random.Generator`, consumed in
+a fixed, documented order. The contract: a given seed always produces the
+same race, and changes to the draw order are a visible, deliberate diff —
+results are *not* guaranteed to be stable across versions, only reproducible
+for a given seed.
+
+`simulate_race()` draws in this order:
+
+1. **Base pace** — one `rng.normal(base_mean, base_sd, size=n_cars)` call for
+   all cars at once.
+2. **Pit strategies** — one `pit_laps()` call per car, in car order. Each
+   uses rejection sampling with an unbounded number of `rng.integers()`
+   draws, so the number of draws consumed depends on the seed, not on
+   anything structural.
+3. **Per-lap jitter** — one `rng.normal(0, jitter_sd, size=n_cars)` call per
+   lap, in lap order.
+
+Each draw site is owned by a named method on `race_simulator.simulate.Rng`
+(`Rng.base_pace()`, `Rng.jitter()`, `pit_laps()`), so the contract is
+reviewable in the diff rather than inferred from reading the simulation code.
+
 ## Planned extensions
 
 In rough order of implementation:

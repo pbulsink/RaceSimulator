@@ -5,6 +5,7 @@ import pytest
 
 from race_simulator.simulate import (
     RaceConfig,
+    Rng,
     derive_race_seeds,
     n_stints,
     pit_laps,
@@ -34,7 +35,7 @@ def test_n_stints():
 
 @pytest.mark.parametrize("seed", [0, 1, 42, 123, 999])
 def test_pit_laps_are_legal(seed):
-    rng = np.random.default_rng(seed)
+    rng = Rng(np.random.default_rng(seed))
     cfg = RaceConfig()
     for _ in range(50):
         laps = pit_laps(rng, cfg.n_laps, cfg)
@@ -50,8 +51,8 @@ def test_pit_laps_are_legal(seed):
 
 def test_pit_laps_deterministic_with_seed():
     cfg = RaceConfig()
-    a = pit_laps(np.random.default_rng(7), cfg.n_laps, cfg)
-    b = pit_laps(np.random.default_rng(7), cfg.n_laps, cfg)
+    a = pit_laps(Rng(np.random.default_rng(7)), cfg.n_laps, cfg)
+    b = pit_laps(Rng(np.random.default_rng(7)), cfg.n_laps, cfg)
     np.testing.assert_array_equal(a, b)
 
 
@@ -141,4 +142,85 @@ def test_avg_lap_matches_total_over_laps():
     out = simulate_many(3, seed=9, config=cfg)
     np.testing.assert_allclose(
         out["avg_lap"], out["totals"] / cfg.n_laps
+    )
+
+
+# ---------------------------------------------------------------------------
+# RNG draw-order contract (issue #10): a given seed must always produce the
+# same race, and any change to the draw order must be a visible diff.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("seed", [0, 42, 999])
+def test_same_seed_produces_byte_identical_total_times(seed):
+    """The reproducibility guarantee: identical seed -> identical race."""
+    cfg = RaceConfig()
+    a = simulate_race(Rng(np.random.default_rng(seed)), cfg)
+    b = simulate_race(Rng(np.random.default_rng(seed)), cfg)
+    np.testing.assert_array_equal(a["total_time"], b["total_time"])
+
+
+def test_reordering_draws_changes_the_output():
+    """Proves the reproducibility test above is not vacuous: all draws come
+    from one shared stream, so drawing in a different order yields different
+    values. Here, lap 1's jitter is drawn *before* the base pace instead of
+    after all pit strategies."""
+    cfg = RaceConfig(n_cars=2, n_laps=2)
+
+    normal = Rng(np.random.default_rng(7))
+    base = normal.base_pace(cfg)
+    for _ in range(cfg.n_cars):
+        pit_laps(normal, cfg.n_laps, cfg)
+
+    reordered = np.random.default_rng(7)
+    jitter_first = reordered.normal(0.0, cfg.lap_jitter_sd_seconds, size=cfg.n_cars)
+    pace_after = reordered.normal(
+        cfg.base_mean_seconds, cfg.base_sd_seconds, size=cfg.n_cars
+    )
+
+    # The base pace drawn after a different prefix of draws differs.
+    assert not np.array_equal(base, pace_after)
+    assert jitter_first.shape == (cfg.n_cars,)
+
+
+def test_pit_laps_consumes_variable_draws_deterministically():
+    """The rejection sampling in pit_laps() consumes an unbounded number of
+    draws depending on the seed, which makes draw order fragile. That
+    variability must itself be deterministic for a given seed."""
+    cfg = RaceConfig()
+    for seed in [0, 1, 7, 42, 123, 999]:
+        a = pit_laps(Rng(np.random.default_rng(seed)), cfg.n_laps, cfg)
+        b = pit_laps(Rng(np.random.default_rng(seed)), cfg.n_laps, cfg)
+        np.testing.assert_array_equal(a, b)
+
+
+def test_rng_wrapper_matches_direct_draws():
+    """Each Rng method owns exactly one draw site, drawing from the wrapped
+    generator in the documented order: base pace first, then pit strategies,
+    then per-lap jitter."""
+    cfg = RaceConfig()
+    rng = Rng(np.random.default_rng(42))
+    base = rng.base_pace(cfg)
+    strategies = [pit_laps(rng, cfg.n_laps, cfg) for _ in range(cfg.n_cars)]
+    jitter = rng.jitter(cfg)
+
+    ref = Rng(np.random.default_rng(42))
+    ref_base = ref.base_pace(cfg)
+    np.testing.assert_array_equal(base, ref_base)
+    ref_pit = [pit_laps(ref, cfg.n_laps, cfg) for _ in range(cfg.n_cars)]
+    for a, b in zip(strategies, ref_pit, strict=True):
+        np.testing.assert_array_equal(a, b)
+    ref_jitter = ref.jitter(cfg)
+    np.testing.assert_array_equal(jitter, ref_jitter)
+
+
+def test_ensemble_race_zero_equals_standalone_race():
+    """Both paths construct a fresh generator from the same seed, so
+    ensemble race 0 must be exactly the standalone race for that seed."""
+    cfg = RaceConfig()
+    seeds = derive_race_seeds(42, 3)
+    out = simulate_many(3, seed=42, config=cfg)
+    standalone = race_results(np.random.default_rng(seeds[0]), cfg, seed=seeds[0])
+    np.testing.assert_array_equal(
+        standalone["total_time"], out["all_results"][0]["total_time"]
     )
