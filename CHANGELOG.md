@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Rng` wrapper in `race_simulator.simulate` naming each draw stream, and a
   documented RNG draw-order contract in `docs/simulation-model.md` with
   reproducibility tests.
+- Golden-trace regression harness (#9): committed seeded races in
+  `tests/fixtures/` (regenerated via `scripts/regenerate_fixtures.py`), an
+  invariant test suite (`tests/test_invariants.py`) checked over a batch of
+  seeds, and exact-value parity tests (`tests/test_parity.py`) that are
+  expected to fail when the second-by-second engine rewrite (#8) lands and
+  are deliberately retired in its favour.
 
 ## [0.1.0]
 

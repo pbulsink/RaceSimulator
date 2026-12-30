@@ -53,6 +53,30 @@ src/race_simulator/
   viz.py          # lap-time and pit-strategy plots
   movie.py        # animated track visualization
   __main__.py     # CLI entry point
+scripts/          # maintenance helpers (fixture regeneration)
 tests/            # pytest suite
+  fixtures/       # committed golden traces (seeded races, .npz)
 docs/             # simulation model documentation
 ```
+
+## Golden traces and fixtures
+
+`tests/fixtures/` holds two seeded races captured from the current engine
+(`race_seed_42.npz`, `race_seed_1337.npz`). Three layers of tests build on
+them (see issue #9):
+
+- `tests/test_invariants.py` asserts engine properties (totals,
+  permutations, stint arithmetic, exact pit-cost accounting) over a batch
+  of seeds. These are value-free and must survive the engine rewrite (#8).
+- `tests/test_parity.py` compares the engine *exactly* against the
+  committed fixture values. These are expected to fail when #8 lands;
+  that failure is deliberate, so the first engine change is reviewed as a
+  diff rather than absorbed into a green run.
+
+To regenerate the fixtures after an intentional engine change:
+
+```bash
+uv run python scripts/regenerate_fixtures.py
+```
+
+then commit the rewritten files. Do not hand-edit the `.npz` files.
