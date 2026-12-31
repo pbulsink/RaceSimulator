@@ -10,7 +10,7 @@ from race_simulator.persistence import (
     resolve_race_choice,
     save_race,
 )
-from race_simulator.simulate import RaceConfig, simulate_race
+from race_simulator.simulate import RaceConfig, TrackConfig, simulate_race
 
 
 @pytest.fixture
@@ -59,6 +59,17 @@ def test_load_race_exposes_team_state(two_races):
     loaded = load_race(find_races(directory)[0])
     np.testing.assert_array_equal(loaded["team_of"], cfg.team_of)
     assert loaded["teams"] == cfg.teams
+
+
+def test_round_trip_preserves_custom_track(tmp_path):
+    """The nested TrackConfig must survive a save/load round trip as a
+    TrackConfig, not a plain dict."""
+    cfg = RaceConfig(track=TrackConfig(lap_length_m=7000.0, n_segments=2))
+    res = simulate_race(np.random.default_rng(1), cfg)
+    path = save_race(tmp_path, seed=1, index=0, results=res, config=cfg)
+    loaded = load_race(path)
+    assert loaded["config"] == cfg
+    assert isinstance(loaded["config"].track, TrackConfig)
 
 
 def test_find_races_sorted(two_races):
