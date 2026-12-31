@@ -18,9 +18,39 @@ and changing the order of draws must be a deliberate, visible diff.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, field
 
 import numpy as np
+
+
+@dataclass(frozen=True)
+class TrackConfig:
+    """Physical description of the track (issue #13).
+
+    ``lap_length_m`` is the distance of one lap; ``n_segments`` is the
+    number of segments the track is divided into (one for the MVP;
+    segments exist so that DRS zones (#5) and blocking (#3) can later be
+    segment-local).
+
+    In the MVP, lap *time* remains the primary quantity: the engine does
+    not invert the model so that lap time is derived from car speed
+    (that inversion is the territory of the #8 engine rewrite). The track
+    length exists so per-distance rates can be converted, e.g.
+    ``speed_mps = lap_length_m / lap_time_seconds``.
+    """
+
+    lap_length_m: float = 5000.0  # ~5 km: a middle-of-the-road circuit
+    n_segments: int = 1
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.lap_length_m) or self.lap_length_m <= 0:
+            raise ValueError(
+                f"lap_length_m must be a positive finite number, "
+                f"got {self.lap_length_m}"
+            )
+        if not math.isfinite(self.n_segments) or self.n_segments < 1:
+            raise ValueError(f"n_segments must be at least 1, got {self.n_segments}")
 
 
 @dataclass(frozen=True)
@@ -32,6 +62,22 @@ class RaceConfig:
     lap_jitter_sd_seconds: float = 0.5
     max_tire_laps: int = 25
     pit_cost_seconds: float = 20.0
+    track: TrackConfig = field(default_factory=TrackConfig)
+
+
+def lap_time_to_speed(lap_time_seconds: float, track: TrackConfig) -> float:
+    """Average speed over one lap, in metres per second.
+
+    ``speed_mps = lap_length_m / lap_time_seconds`` — the conversion that
+    lets per-distance rates (fuel burn per km, #1; DRS zones as track
+    segments, #5) be expressed physically.
+    """
+    if not math.isfinite(lap_time_seconds) or lap_time_seconds <= 0:
+        raise ValueError(
+            f"lap_time_seconds must be a positive finite number, "
+            f"got {lap_time_seconds}"
+        )
+    return track.lap_length_m / lap_time_seconds
 
 
 def n_stints(n_laps: int, max_tire_laps: int) -> int:
@@ -68,9 +114,7 @@ class Rng:
 
     def jitter(self, config: RaceConfig) -> np.ndarray:
         """Per-lap timing jitter for all cars: Normal(0, jitter_sd, size=n)."""
-        return self._rng.normal(
-            0.0, config.lap_jitter_sd_seconds, size=config.n_cars
-        )
+        return self._rng.normal(0.0, config.lap_jitter_sd_seconds, size=config.n_cars)
 
 
 def pit_laps(rng: Rng, n_laps: int, config: RaceConfig) -> np.ndarray:
@@ -214,7 +258,7 @@ def simulate_many(
         "stops": stops,
         "positions": positions,
         "all_results": all_results,  # every simulated race, for saving/movie
-        "result": all_results[-1],   # the last simulated race, for detailed plots
+        "result": all_results[-1],  # the last simulated race, for detailed plots
         "all_pit_strategies": all_pit_strategies,
-        "seeds": seeds,              # per-race RNG seeds, for reproducible saves
+        "seeds": seeds,  # per-race RNG seeds, for reproducible saves
     }
