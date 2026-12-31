@@ -30,8 +30,8 @@ def test_track_config_is_frozen():
         track.lap_length_m = 100.0  # type: ignore[misc]
 
 
-@pytest.mark.parametrize("bad", [0.0, -5000.0])
-def test_track_config_rejects_nonpositive_length(bad):
+@pytest.mark.parametrize("bad", [0.0, -5000.0, float("nan"), float("inf")])
+def test_track_config_rejects_invalid_length(bad):
     with pytest.raises(ValueError):
         TrackConfig(lap_length_m=bad)
 
@@ -59,7 +59,7 @@ def test_lap_time_to_speed_scales_with_length():
     assert lap_time_to_speed(100.0, long) == 4 * lap_time_to_speed(100.0, short)
 
 
-@pytest.mark.parametrize("bad", [0.0, -1.0])
+@pytest.mark.parametrize("bad", [0.0, -1.0, float("nan"), float("inf")])
 def test_lap_time_to_speed_rejects_bad_lap_time(bad):
     with pytest.raises(ValueError):
         lap_time_to_speed(bad, TrackConfig())
@@ -82,11 +82,13 @@ def test_fuel_burn_per_lap_consistent_with_per_km():
     """A per-km burn rate converts to a per-lap rate consistently with the
     track length (the conversion #1 wants): a longer track burns more per
     lap at the same rate."""
-    burn_per_km = 1.5  # kg per kilometre, a plausible F1 figure
+    # F1 cars carry roughly 100 kg of fuel for a ~300 km race,
+    # i.e. about 0.3 kg per kilometre.
+    burn_per_km = 0.3  # kg per kilometre
     cfg = RaceConfig()
     burn_per_lap = burn_per_km * cfg.track.lap_length_m / 1000.0
-    assert burn_per_lap == pytest.approx(7.5)
+    assert burn_per_lap == pytest.approx(1.5)
     # Plausible per-lap burn for a ~5 km circuit.
-    assert 1.0 < burn_per_lap < 50.0
+    assert 0.5 < burn_per_lap < 5.0
     longer = RaceConfig(track=TrackConfig(lap_length_m=10000.0))
     assert (burn_per_km * longer.track.lap_length_m / 1000.0) == 2 * burn_per_lap

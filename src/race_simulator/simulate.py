@@ -18,6 +18,7 @@ and changing the order of draws must be a deliberate, visible diff.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -43,9 +44,12 @@ class TrackConfig:
     n_segments: int = 1
 
     def __post_init__(self) -> None:
-        if self.lap_length_m <= 0:
-            raise ValueError(f"lap_length_m must be positive, got {self.lap_length_m}")
-        if self.n_segments < 1:
+        if not math.isfinite(self.lap_length_m) or self.lap_length_m <= 0:
+            raise ValueError(
+                f"lap_length_m must be a positive finite number, "
+                f"got {self.lap_length_m}"
+            )
+        if not math.isfinite(self.n_segments) or self.n_segments < 1:
             raise ValueError(f"n_segments must be at least 1, got {self.n_segments}")
 
 
@@ -68,8 +72,11 @@ def lap_time_to_speed(lap_time_seconds: float, track: TrackConfig) -> float:
     lets per-distance rates (fuel burn per km, #1; DRS zones as track
     segments, #5) be expressed physically.
     """
-    if lap_time_seconds <= 0:
-        raise ValueError(f"lap_time_seconds must be positive, got {lap_time_seconds}")
+    if not math.isfinite(lap_time_seconds) or lap_time_seconds <= 0:
+        raise ValueError(
+            f"lap_time_seconds must be a positive finite number, "
+            f"got {lap_time_seconds}"
+        )
     return track.lap_length_m / lap_time_seconds
 
 
