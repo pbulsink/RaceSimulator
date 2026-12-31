@@ -37,6 +37,10 @@ class Team:
             raise ValueError(
                 f"team {self.name!r} lists a car more than once: {self.cars}"
             )
+        if any(car < 0 for car in self.cars):
+            raise ValueError(
+                f"team {self.name!r} has a negative car index: {self.cars}"
+            )
 
 
 def make_teams(n_cars: int, n_teams: int) -> list[Team]:

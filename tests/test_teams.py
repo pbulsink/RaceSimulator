@@ -59,6 +59,25 @@ def test_team_of_function_matches_config_property():
     np.testing.assert_array_equal(team_of(cfg.teams), cfg.team_of)
 
 
+def test_config_team_properties_are_cached():
+    """The "quick link" must not rebuild the partition on every access: the
+    config is frozen, so repeated access returns the same objects."""
+    cfg = RaceConfig()
+    assert cfg.teams is cfg.teams
+    assert cfg.team_of is cfg.team_of
+    # And a fresh config builds an equal (not identical) partition.
+    other = RaceConfig()
+    assert other.teams == cfg.teams
+    np.testing.assert_array_equal(other.team_of, cfg.team_of)
+
+
+def test_zero_cars_gives_empty_teams():
+    cfg = RaceConfig(n_cars=0)
+    assert len(cfg.teams) == cfg.n_teams
+    assert all(t.cars == () for t in cfg.teams)
+    assert cfg.team_of.shape == (0,)
+
+
 def test_make_teams_with_remainder():
     """``n_cars`` not divisible by ``n_teams``: the first ``n_cars % n_teams``
     teams get one extra car. (This is the ``n_cars=3, n_teams=11`` case the
@@ -103,6 +122,11 @@ def test_team_rejects_duplicate_cars():
         Team(name="Team 0", cars=(0, 0))
 
 
+def test_team_rejects_negative_car():
+    with pytest.raises(ValueError, match="negative"):
+        Team(name="Team 0", cars=(-1, 1))
+
+
 def test_config_validation_rejects_bad_n_teams():
     with pytest.raises(ValueError, match="n_teams"):
         RaceConfig(n_teams=0)
@@ -139,4 +163,4 @@ def test_simulate_race_exposes_team_state():
     res = simulate_race(np.random.default_rng(0), cfg)
     assert res["team_of"].shape == (cfg.n_cars,)
     np.testing.assert_array_equal(res["team_of"], cfg.team_of)
-    assert res["teams"] == cfg.teams
+    assert res["teams"] is cfg.teams  # cached, not rebuilt per call

@@ -50,6 +50,17 @@ def test_round_trip_preserves_config(two_races):
     assert loaded["config"] == RaceConfig()
 
 
+def test_load_race_exposes_team_state(two_races):
+    """Loaded races carry the same team state as ``simulate_race`` (issue
+    #11), so consumers of ``state["team_of"]``/``state["teams"]`` work on
+    saved races too — the state shape must not depend on the load path."""
+    directory, _ = two_races
+    cfg = RaceConfig()
+    loaded = load_race(find_races(directory)[0])
+    np.testing.assert_array_equal(loaded["team_of"], cfg.team_of)
+    assert loaded["teams"] == cfg.teams
+
+
 def test_find_races_sorted(two_races):
     directory, _ = two_races
     races = find_races(directory)
@@ -91,9 +102,7 @@ def test_resolve_by_index_missing(tmp_path):
 
 def test_resolve_by_filename(two_races):
     directory, _ = two_races
-    assert resolve_race_choice(directory, "race_0000.npz").name == (
-        "race_0000.npz"
-    )
+    assert resolve_race_choice(directory, "race_0000.npz").name == ("race_0000.npz")
 
 
 def test_resolve_by_absolute_path(two_races):

@@ -114,18 +114,22 @@ def load_race(path: str | Path) -> dict:
     ``seed``, ``race_index``, and ``config`` (a :class:`RaceConfig`).
     """
     with np.load(path, allow_pickle=False) as data:
-        config = json.loads(str(data["config"]))
+        config_obj = RaceConfig(**json.loads(str(data["config"])))
         return {
             "base_pace": data["base_pace"],
             "total_time": data["total_time"],
             "lap_times": data["lap_times"],
             "positions": data["positions"],
             "pit_strategies": [
-            data["pit_strategy"][i] for i in range(len(data["pit_strategy"]))
-        ],
+                data["pit_strategy"][i] for i in range(len(data["pit_strategy"]))
+            ],
             "seed": int(data["seed"]),
             "race_index": int(data["race_index"]),
-            "config": RaceConfig(**config),
+            "config": config_obj,
+            # Same state shape as simulate_race (issue #11): team grouping is
+            # derived from the config, so loaded races support #6/#2/#7 too.
+            "team_of": config_obj.team_of,
+            "teams": config_obj.teams,
         }
 
 
