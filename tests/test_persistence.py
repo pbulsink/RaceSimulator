@@ -72,6 +72,29 @@ def test_round_trip_preserves_custom_track(tmp_path):
     assert isinstance(loaded["config"].track, TrackConfig)
 
 
+def test_round_trip_with_custom_track_and_n_teams(tmp_path):
+    """A config with *both* a custom track and a non-default n_teams must
+    survive the round trip with the full state shape: the nested
+    TrackConfig is reconstructed AND the team state is derived from the same
+    config object (issue #11 + #13 interaction)."""
+    cfg = RaceConfig(
+        n_cars=6,
+        n_teams=3,
+        track=TrackConfig(lap_length_m=7000.0, n_segments=2),
+    )
+    res = simulate_race(np.random.default_rng(1), cfg)
+    path = save_race(tmp_path, seed=1, index=0, results=res, config=cfg)
+    loaded = load_race(path)
+    # The config round-trips with the track as a TrackConfig.
+    assert loaded["config"] == cfg
+    assert isinstance(loaded["config"].track, TrackConfig)
+    # The team state is derived from the loaded config and matches.
+    np.testing.assert_array_equal(loaded["team_of"], cfg.team_of)
+    assert loaded["teams"] == cfg.teams
+    # Contiguous blocks: team t owns cars 2t, 2t+1.
+    assert [t.cars for t in loaded["teams"]] == [(0, 1), (2, 3), (4, 5)]
+
+
 def test_find_races_sorted(two_races):
     directory, _ = two_races
     races = find_races(directory)

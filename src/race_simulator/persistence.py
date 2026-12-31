@@ -119,8 +119,9 @@ def _append_index_entry(
 def load_race(path: str | Path) -> dict:
     """Load a race saved by :func:`save_race`.
 
-    Returns a dict with the same array keys as ``simulate_race`` plus
-    ``seed``, ``race_index``, and ``config`` (a :class:`RaceConfig`).
+    Returns a dict with the same keys as ``simulate_race`` (including
+    ``team_of`` and ``teams``, derived from the config) plus ``seed``,
+    ``race_index``, and ``config`` (a :class:`RaceConfig`).
     """
     with np.load(path, allow_pickle=False) as data:
         # Reconstruct the nested TrackConfig (main) and derive the team
