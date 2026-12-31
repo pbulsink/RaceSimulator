@@ -22,6 +22,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from race_simulator.teams import Team, make_teams, team_of
+
 
 @dataclass(frozen=True)
 class RaceConfig:
@@ -32,6 +34,24 @@ class RaceConfig:
     lap_jitter_sd_seconds: float = 0.5
     max_tire_laps: int = 25
     pit_cost_seconds: float = 20.0
+    n_teams: int = 11
+
+    def __post_init__(self) -> None:
+        if self.n_teams < 1:
+            raise ValueError(f"n_teams must be >= 1, got {self.n_teams}")
+        if self.n_cars < 0:
+            raise ValueError(f"n_cars must be >= 0, got {self.n_cars}")
+
+    @property
+    def teams(self) -> list[Team]:
+        """The teams of this config: ``n_teams`` teams partitioning all cars."""
+        return make_teams(self.n_cars, self.n_teams)
+
+    @property
+    def team_of(self) -> np.ndarray:
+        """Derived car-index -> team-id array (see
+        :func:`race_simulator.teams.team_of`)."""
+        return team_of(self.teams)
 
 
 def n_stints(n_laps: int, max_tire_laps: int) -> int:
@@ -68,9 +88,7 @@ class Rng:
 
     def jitter(self, config: RaceConfig) -> np.ndarray:
         """Per-lap timing jitter for all cars: Normal(0, jitter_sd, size=n)."""
-        return self._rng.normal(
-            0.0, config.lap_jitter_sd_seconds, size=config.n_cars
-        )
+        return self._rng.normal(0.0, config.lap_jitter_sd_seconds, size=config.n_cars)
 
 
 def pit_laps(rng: Rng, n_laps: int, config: RaceConfig) -> np.ndarray:
@@ -165,6 +183,10 @@ def simulate_race(
         "lap_times": lap_times,
         "pit_strategies": pit_strategies,
         "positions": np.argsort(np.argsort(total_time)),  # 0 = winner
+        # Team grouping (issue #11): the derived car->team array and the team
+        # objects live on the state so #6/#2/#7 don't recompute them per call.
+        "team_of": config.team_of,
+        "teams": config.teams,
     }
 
 
@@ -214,7 +236,7 @@ def simulate_many(
         "stops": stops,
         "positions": positions,
         "all_results": all_results,  # every simulated race, for saving/movie
-        "result": all_results[-1],   # the last simulated race, for detailed plots
+        "result": all_results[-1],  # the last simulated race, for detailed plots
         "all_pit_strategies": all_pit_strategies,
-        "seeds": seeds,              # per-race RNG seeds, for reproducible saves
+        "seeds": seeds,  # per-race RNG seeds, for reproducible saves
     }
