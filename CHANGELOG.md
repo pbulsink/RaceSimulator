@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ensemble (defaults to `--seed`).
 - `derive_race_seeds()` in `race_simulator.simulate`.
 - ruff and mypy checks in CI.
+- Team grouping (#11): `Team`, `make_teams()`, and `team_of()` in
+  `race_simulator.teams`; `RaceConfig.n_teams` (default 11) with
+  `.teams`/`.team_of` properties, and `team_of`/`teams` on the race state.
 - `Rng` wrapper in `race_simulator.simulate` naming each draw stream, and a
   documented RNG draw-order contract in `docs/simulation-model.md` with
   reproducibility tests.

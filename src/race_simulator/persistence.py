@@ -119,11 +119,15 @@ def _append_index_entry(
 def load_race(path: str | Path) -> dict:
     """Load a race saved by :func:`save_race`.
 
-    Returns a dict with the same array keys as ``simulate_race`` plus
-    ``seed``, ``race_index``, and ``config`` (a :class:`RaceConfig`).
+    Returns a dict with the same keys as ``simulate_race`` (including
+    ``team_of`` and ``teams``, derived from the config) plus ``seed``,
+    ``race_index``, and ``config`` (a :class:`RaceConfig`).
     """
     with np.load(path, allow_pickle=False) as data:
-        config = json.loads(str(data["config"]))
+        # Reconstruct the nested TrackConfig (main) and derive the team
+        # grouping (issue #11) from the same config object, so loaded races
+        # have the same state shape as simulate_race.
+        config_obj = _dict_to_config(json.loads(str(data["config"])))
         return {
             "base_pace": data["base_pace"],
             "total_time": data["total_time"],
@@ -134,7 +138,11 @@ def load_race(path: str | Path) -> dict:
             ],
             "seed": int(data["seed"]),
             "race_index": int(data["race_index"]),
-            "config": _dict_to_config(config),
+            "config": config_obj,
+            # Same state shape as simulate_race (issue #11): team grouping is
+            # derived from the config, so loaded races support #6/#2/#7 too.
+            "team_of": config_obj.team_of,
+            "teams": config_obj.teams,
         }
 
 

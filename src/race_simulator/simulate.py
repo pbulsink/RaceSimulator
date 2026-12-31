@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from race_simulator.teams import Team, make_teams, team_of
+
 
 @dataclass(frozen=True)
 class TrackConfig:
@@ -62,7 +64,37 @@ class RaceConfig:
     lap_jitter_sd_seconds: float = 0.5
     max_tire_laps: int = 25
     pit_cost_seconds: float = 20.0
+    n_teams: int = 11
     track: TrackConfig = field(default_factory=TrackConfig)
+
+    # Cached partition (see __post_init__): the config is frozen, so the
+    # team grouping is fixed for its lifetime and must not be rebuilt on
+    # every access of .teams / .team_of (the "quick link", issue #11).
+    # Set via object.__setattr__ below (a frozen dataclass blocks plain
+    # assignment); not dataclass fields.
+
+    def __post_init__(self) -> None:
+        if self.n_teams < 1:
+            raise ValueError(f"n_teams must be >= 1, got {self.n_teams}")
+        if self.n_cars < 0:
+            raise ValueError(f"n_cars must be >= 0, got {self.n_cars}")
+        # Cache the partition once: the config is frozen, so the grouping is
+        # fixed for its lifetime, and the "quick link" (issue #11) must not
+        # rebuild it on every access.
+        teams = make_teams(self.n_cars, self.n_teams)
+        object.__setattr__(self, "_teams", teams)
+        object.__setattr__(self, "_team_of", team_of(teams))
+
+    @property
+    def teams(self) -> list[Team]:
+        """The teams of this config: ``n_teams`` teams partitioning all cars."""
+        return self._teams  # type: ignore[attr-defined]
+
+    @property
+    def team_of(self) -> np.ndarray:
+        """Derived car-index -> team-id array (see
+        :func:`race_simulator.teams.team_of`)."""
+        return self._team_of  # type: ignore[attr-defined]
 
 
 def lap_time_to_speed(lap_time_seconds: float, track: TrackConfig) -> float:
@@ -209,6 +241,10 @@ def simulate_race(
         "lap_times": lap_times,
         "pit_strategies": pit_strategies,
         "positions": np.argsort(np.argsort(total_time)),  # 0 = winner
+        # Team grouping (issue #11): the derived car->team array and the team
+        # objects live on the state so #6/#2/#7 don't recompute them per call.
+        "team_of": config.team_of,
+        "teams": config.teams,
     }
 
 

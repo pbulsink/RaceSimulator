@@ -37,8 +37,9 @@ violation — it only costs time.
 
 - Cars pass each other freely; there are no overtaking delays, no
   following/drafting effects, and no position blocking.
-- All cars are identical apart from base pace; no team, car, or driver
-  differences.
+- All cars are identical apart from base pace; cars belong to teams (11
+  teams of 2), but teams have no behavioural differences yet — no team
+  strategy, car, or driver differences.
 - No fuel load effects, no tire degradation curves, no weather, no
   safety cars / yellow / blue flags.
 - The track is a circle; lap times are independent of track position.

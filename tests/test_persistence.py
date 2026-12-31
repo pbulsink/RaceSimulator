@@ -50,6 +50,17 @@ def test_round_trip_preserves_config(two_races):
     assert loaded["config"] == RaceConfig()
 
 
+def test_load_race_exposes_team_state(two_races):
+    """Loaded races carry the same team state as ``simulate_race`` (issue
+    #11), so consumers of ``state["team_of"]``/``state["teams"]`` work on
+    saved races too — the state shape must not depend on the load path."""
+    directory, _ = two_races
+    cfg = RaceConfig()
+    loaded = load_race(find_races(directory)[0])
+    np.testing.assert_array_equal(loaded["team_of"], cfg.team_of)
+    assert loaded["teams"] == cfg.teams
+
+
 def test_round_trip_preserves_custom_track(tmp_path):
     """The nested TrackConfig must survive a save/load round trip as a
     TrackConfig, not a plain dict."""
@@ -59,6 +70,29 @@ def test_round_trip_preserves_custom_track(tmp_path):
     loaded = load_race(path)
     assert loaded["config"] == cfg
     assert isinstance(loaded["config"].track, TrackConfig)
+
+
+def test_round_trip_with_custom_track_and_n_teams(tmp_path):
+    """A config with *both* a custom track and a non-default n_teams must
+    survive the round trip with the full state shape: the nested
+    TrackConfig is reconstructed AND the team state is derived from the same
+    config object (issue #11 + #13 interaction)."""
+    cfg = RaceConfig(
+        n_cars=6,
+        n_teams=3,
+        track=TrackConfig(lap_length_m=7000.0, n_segments=2),
+    )
+    res = simulate_race(np.random.default_rng(1), cfg)
+    path = save_race(tmp_path, seed=1, index=0, results=res, config=cfg)
+    loaded = load_race(path)
+    # The config round-trips with the track as a TrackConfig.
+    assert loaded["config"] == cfg
+    assert isinstance(loaded["config"].track, TrackConfig)
+    # The team state is derived from the loaded config and matches.
+    np.testing.assert_array_equal(loaded["team_of"], cfg.team_of)
+    assert loaded["teams"] == cfg.teams
+    # Contiguous blocks: team t owns cars 2t, 2t+1.
+    assert [t.cars for t in loaded["teams"]] == [(0, 1), (2, 3), (4, 5)]
 
 
 def test_find_races_sorted(two_races):
