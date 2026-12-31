@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   seeds, and exact-value parity tests (`tests/test_parity.py`) that are
   expected to fail when the second-by-second engine rewrite (#8) lands and
   are deliberately retired in its favour.
+- `TrackConfig` (#13): the track now has a physical length
+  (`lap_length_m`, default 5000 m) and a segment count (`n_segments`,
+  default 1), carried by `RaceConfig.track`, so per-distance rates can be
+  converted to per-lap rates. Lap time remains the primary quantity;
+  deriving lap time from car speed is the territory of the #8 engine
+  rewrite.
+- `lap_time_to_speed()` in `race_simulator.simulate`, converting lap time
+  to average speed in m/s (`lap_length_m / lap_time_seconds`).
 
 ## [0.1.0]
 

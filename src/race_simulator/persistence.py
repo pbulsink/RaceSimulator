@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from race_simulator.simulate import RaceConfig
+from race_simulator.simulate import RaceConfig, TrackConfig
 
 RACE_FILE_TEMPLATE = "race_{index:04d}.npz"
 INDEX_FILENAME = "index.json"
@@ -83,6 +83,15 @@ def save_race(
     return path
 
 
+def _dict_to_config(data: dict) -> RaceConfig:
+    """Inverse of ``asdict`` for a ``RaceConfig``: reconstruct the nested
+    ``TrackConfig`` from its JSON-ready dict (``RaceConfig`` does not
+    validate field types, so a raw dict would silently stay a dict)."""
+    if "track" in data:
+        data["track"] = TrackConfig(**data["track"])
+    return RaceConfig(**data)
+
+
 def _append_index_entry(
     directory: Path, path: Path, seed: int, index: int, config: RaceConfig
 ) -> None:
@@ -121,11 +130,11 @@ def load_race(path: str | Path) -> dict:
             "lap_times": data["lap_times"],
             "positions": data["positions"],
             "pit_strategies": [
-            data["pit_strategy"][i] for i in range(len(data["pit_strategy"]))
-        ],
+                data["pit_strategy"][i] for i in range(len(data["pit_strategy"]))
+            ],
             "seed": int(data["seed"]),
             "race_index": int(data["race_index"]),
-            "config": RaceConfig(**config),
+            "config": _dict_to_config(config),
         }
 
 

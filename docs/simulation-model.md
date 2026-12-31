@@ -43,6 +43,24 @@ violation — it only costs time.
   safety cars / yellow / blue flags.
 - The track is a circle; lap times are independent of track position.
 
+## Track length (issue #13)
+
+The track has a physical length, `TrackConfig.lap_length_m` (default
+5000 m, roughly a middle-of-the-road F1 circuit), so per-distance rates
+can be converted to per-lap rates and vice versa:
+
+```
+speed_mps = lap_length_m / lap_time_seconds
+```
+
+`TrackConfig` also carries `n_segments` (default 1); once it exceeds 1,
+DRS zones (#5) and blocking (#3) can be segment-local.
+
+In the MVP, lap **time** remains the primary quantity: the model is not
+inverted so that lap time is derived from car speed. That inversion is the
+territory of the #8 engine rewrite, where `speed` in units will be used to
+integrate progress per second.
+
 ## RNG draw order
 
 All randomness comes from a **single** `numpy.random.Generator`, consumed in
@@ -94,3 +112,11 @@ All parameters live in `race_simulator.simulate.RaceConfig`:
 | `lap_jitter_sd_seconds` | 0.5 | Per-lap timing noise |
 | `max_tire_laps` | 25 | Tire life limit |
 | `pit_cost_seconds` | 20.0 | Time lost per pit stop |
+| `track` | `TrackConfig()` | Physical track (see below) |
+
+`RaceConfig.track` is a `TrackConfig` dataclass:
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `lap_length_m` | 5000.0 | Distance of one lap (metres) |
+| `n_segments` | 1 | Number of track segments (for DRS zones, #5) |
