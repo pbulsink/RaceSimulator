@@ -17,7 +17,9 @@ A 60-lap race with 22 cars on a circular track:
 - Tires last **at most 25 laps**; a pit stop costs **+20 s** on that
   lap. With 60 laps, every car makes exactly 2 stops, with random
   stint lengths.
-- Cars pass each other freely — no overtaking or following delays yet.
+- The engine advances all cars together every second, recording progress,
+  speed, gaps, passes, and pit stops. Cars still pass freely; there are
+  no overtaking or following delays yet.
 
 Outputs:
 
@@ -29,6 +31,8 @@ Outputs:
 
 Every simulated race is saved to `output/races/*.npz`, so the movie can
 be rendered from **any** previously simulated race, not just the last.
+Movies use the recorded trace when available and fall back to lap times for
+older saves.
 
 ## Quick start
 
@@ -51,6 +55,7 @@ an animated GIF via Pillow otherwise.
 | `--seed` | 42 | RNG seed for the ensemble of races |
 | `--race-seed` | `--seed` | RNG seed for the detailed race in `race_results.csv` |
 | `--n-races` | 200 | Races for aggregate statistics |
+| `--dt` | 1.0 | Simulation timestep in seconds (independent of movie speed) |
 | `--speed` | 50.0 | Movie speed (simulated seconds per second) |
 | `--movie-from` | latest saved race | Race index or filename for the movie source |
 | `--no-movie` | off | Skip movie rendering |
@@ -73,6 +78,7 @@ fuel load, flags, data-driven inputs), and
 ```
 src/race_simulator/
   simulate.py     # core race simulation
+  state.py        # tick engine, events, and trace
   persistence.py  # save/load races as .npz
   viz.py          # lap-time and pit-strategy plots
   movie.py        # animated track visualization

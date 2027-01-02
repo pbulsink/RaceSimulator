@@ -78,10 +78,11 @@ def test_pit_cost_applied_exactly_once_per_stop(seed: int):
         expected = np.zeros(CFG.n_laps)
         for lap in res["pit_strategies"][car]:
             expected[lap - 1] = CFG.pit_cost_seconds
-        np.testing.assert_array_equal(delta[car], expected)
+        # Times are differences of interpolated crossing timestamps.
+        np.testing.assert_allclose(delta[car], expected, rtol=0, atol=1e-9)
     # Total-time delta is stops * cost per car. The running sums are
     # accumulated independently in each run, so allow float-rounding slack
-    # (~1e-12 in practice) while the lap-level check above stays exact.
+    # (~1e-12 in practice).
     np.testing.assert_allclose(
         res["total_time"] - free["total_time"],
         np.array([len(s) * CFG.pit_cost_seconds for s in res["pit_strategies"]]),

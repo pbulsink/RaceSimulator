@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from race_simulator.state import RaceState
 from race_simulator.teams import Team, make_teams, team_of
 
 
@@ -35,11 +36,7 @@ class TrackConfig:
     segments exist so that DRS zones (#5) and blocking (#3) can later be
     segment-local).
 
-    In the MVP, lap *time* remains the primary quantity: the engine does
-    not invert the model so that lap time is derived from car speed
-    (that inversion is the territory of the #8 engine rewrite). The track
-    length exists so per-distance rates can be converted, e.g.
-    ``speed_mps = lap_length_m / lap_time_seconds``.
+    Multiply the engine's speed in laps/second by ``lap_length_m`` for m/s.
     """
 
     lap_length_m: float = 5000.0  # ~5 km: a middle-of-the-road circuit
@@ -66,6 +63,7 @@ class RaceConfig:
     pit_cost_seconds: float = 20.0
     n_teams: int = 11
     track: TrackConfig = field(default_factory=TrackConfig)
+    dt: float = 1.0
 
     # Cached partition (see __post_init__): the config is frozen, so the
     # team grouping is fixed for its lifetime and must not be rebuilt on
@@ -74,6 +72,10 @@ class RaceConfig:
     # assignment); not dataclass fields.
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.dt) or self.dt <= 0:
+            raise ValueError("dt must be positive and finite")
+        if self.n_laps < 1:
+            raise ValueError("n_laps must be at least 1")
         if self.n_teams < 1:
             raise ValueError(f"n_teams must be >= 1, got {self.n_teams}")
         if self.n_cars < 0:
@@ -217,30 +219,21 @@ def simulate_race(
     laps = config.n_laps
 
     base_pace = rng.base_pace(config)
-    total_time = np.zeros(n)
-    lap_times = np.full((n, laps), np.nan)
-
-    # Per-car random pit strategies.
     pit_strategies = [pit_laps(rng, laps, config) for _ in range(n)]
-
-    for lap_index in range(laps):
-        lap = lap_index + 1
-        jitter = rng.jitter(config)
-        lap_time = base_pace + jitter
-
-        for car in range(n):
-            if lap in pit_strategies[car]:
-                lap_time[car] += config.pit_cost_seconds
-
-        total_time += lap_time
-        lap_times[:, lap_index] = lap_time
+    # Draw lap noise in lap order, not in the order that cars reach the line.
+    pace = base_pace + np.stack([rng.jitter(config) for _ in range(laps)])
+    state = RaceState(pace, pit_strategies, config.pit_cost_seconds)
+    while not state.finished:
+        state.tick(config.dt)
 
     return {
         "base_pace": base_pace,
-        "total_time": total_time,
-        "lap_times": lap_times,
+        "total_time": state.crossings[:, -1],
+        "lap_times": np.diff(state.crossings, axis=1),
         "pit_strategies": pit_strategies,
-        "positions": np.argsort(np.argsort(total_time)),  # 0 = winner
+        "positions": state.cars.position,
+        "trace": state.trace(),
+        "events": state.events,
         # Team grouping (issue #11): the derived car->team array and the team
         # objects live on the state so #6/#2/#7 don't recompute them per call.
         "team_of": config.team_of,

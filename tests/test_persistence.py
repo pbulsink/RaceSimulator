@@ -38,6 +38,11 @@ def test_round_trip_preserves_data(two_races):
         np.testing.assert_allclose(loaded["total_time"], res["total_time"])
         np.testing.assert_allclose(loaded["base_pace"], res["base_pace"])
         np.testing.assert_array_equal(loaded["positions"], res["positions"])
+        for field in ("t", "progress", "speed", "gap_ahead"):
+            np.testing.assert_array_equal(
+                getattr(loaded["trace"], field), getattr(res["trace"], field)
+            )
+        assert loaded["events"] == res["events"]
         for car in range(len(res["pit_strategies"])):
             np.testing.assert_array_equal(
                 loaded["pit_strategies"][car], res["pit_strategies"][car]
@@ -48,6 +53,18 @@ def test_round_trip_preserves_config(two_races):
     directory, _ = two_races
     loaded = load_race(find_races(directory)[0])
     assert loaded["config"] == RaceConfig()
+
+
+def test_legacy_archive_movie(tmp_path):
+    from race_simulator.movie import render_movie
+
+    path = tmp_path / "legacy.npz"
+    np.savez(path, config='{"n_cars":1,"n_laps":1}', base_pace=[10.],
+             lap_times=[[10.]], total_time=[10.], positions=[0], pit_strategy=[[]],
+             seed=1, race_index=0)
+    race = load_race(path)
+    assert "trace" not in race
+    assert render_movie(race, tmp_path / "legacy.gif", speed=1000).is_file()
 
 
 def test_load_race_exposes_team_state(two_races):

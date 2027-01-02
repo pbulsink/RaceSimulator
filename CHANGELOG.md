@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `simulate_race()` advances cars on a configurable timestep (`--dt`, default
+  one second) and returns a speed/position trace and an event log. Saved races
+  include telemetry for movie playback; older lap-only files remain readable.
+  RNG draw order is unchanged, but lap times derived from crossings can differ
+  from the lap-based engine by floating-point roundoff (#8).
 - Each race in an ensemble is now drawn from its own RNG stream derived
   deterministically from `--seed`; the RNG draw order across the ensemble is
   therefore different from 0.1.0, and aggregate results are not comparable

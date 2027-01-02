@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from race_simulator.simulate import RaceConfig, TrackConfig
+from race_simulator.state import RaceEvent, RaceTrace
 
 RACE_FILE_TEMPLATE = "race_{index:04d}.npz"
 INDEX_FILENAME = "index.json"
@@ -76,6 +77,10 @@ def save_race(
         "race_index": index,
         "created_at": time.time() if created_at is None else created_at,
     }
+    if trace := results.get("trace"):
+        payload.update(trace_t=trace.t, trace_progress=trace.progress,
+                       trace_speed=trace.speed, trace_gap_ahead=trace.gap_ahead,
+                       events=json.dumps([asdict(e) for e in results["events"]]))
     path = directory / RACE_FILE_TEMPLATE.format(seed=seed, index=index)
     np.savez_compressed(path, **payload)
 
@@ -128,7 +133,17 @@ def load_race(path: str | Path) -> dict:
         # grouping (issue #11) from the same config object, so loaded races
         # have the same state shape as simulate_race.
         config_obj = _dict_to_config(json.loads(str(data["config"])))
+        telemetry: dict[str, RaceTrace | list[RaceEvent]] = {}
+        if "trace_t" in data:
+            telemetry["trace"] = RaceTrace(
+                data["trace_t"], data["trace_progress"], data["trace_speed"],
+                data["trace_gap_ahead"],
+            )
+            telemetry["events"] = [
+                RaceEvent(**e) for e in json.loads(str(data["events"]))
+            ]
         return {
+            **telemetry,
             "base_pace": data["base_pace"],
             "total_time": data["total_time"],
             "lap_times": data["lap_times"],
