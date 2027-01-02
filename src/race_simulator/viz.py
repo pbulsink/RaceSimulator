@@ -61,12 +61,16 @@ def plot_pit_stops(results: dict, out_path: str | Path) -> Path:
 def race_lap_times_table(results: dict) -> pd.DataFrame:
     """Per-car summary of a single race: base pace, stops, total time."""
     n = results["total_time"].size
+    trace = results.get("trace")
+    distance = (
+        trace.progress[-1] if trace is not None else results["lap_times"].shape[1]
+    )
     df = pd.DataFrame(
         {
             "car": [f"Car {i + 1:02d}" for i in range(n)],
             "base_pace_s": results["base_pace"],
             "total_time_s": results["total_time"],
-            "avg_lap_s": results["total_time"] / 60,
+            "avg_lap_s": results["total_time"] / distance,
             "n_pit_stops": [len(s) for s in results["pit_strategies"]],
             "pit_laps": [", ".join(map(str, s)) for s in results["pit_strategies"]],
             "position": results["positions"] + 1,

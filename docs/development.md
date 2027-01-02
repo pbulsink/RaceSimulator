@@ -61,17 +61,15 @@ docs/             # simulation model documentation
 
 ## Golden traces and fixtures
 
-`tests/fixtures/` holds two seeded races captured from the current engine
-(`race_seed_42.npz`, `race_seed_1337.npz`). Three layers of tests build on
-them (see issue #9):
+`tests/fixtures/` holds two seeded races captured from the original lap-based
+engine (`race_seed_42.npz`, `race_seed_1337.npz`; see issue #9).
 
 - `tests/test_invariants.py` asserts engine properties (totals,
   permutations, stint arithmetic, exact pit-cost accounting) over a batch
-  of seeds. These are value-free and must survive the engine rewrite (#8).
-- `tests/test_parity.py` compares the engine *exactly* against the
-  committed fixture values. These are expected to fail when #8 lands;
-  that failure is deliberate, so the first engine change is reviewed as a
-  diff rather than absorbed into a green run.
+  of seeds. These are value-free.
+- `tests/test_parity.py` compares RNG draws and finishing order exactly;
+  crossing-derived times allow one nanosecond of roundoff.
+- `tests/test_state.py` checks sub-lap telemetry and event accounting.
 
 To regenerate the fixtures after an intentional engine change:
 

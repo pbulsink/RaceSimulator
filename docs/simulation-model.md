@@ -57,10 +57,27 @@ speed_mps = lap_length_m / lap_time_seconds
 `TrackConfig` also carries `n_segments` (default 1); once it exceeds 1,
 DRS zones (#5) and blocking (#3) can be segment-local.
 
-In the MVP, lap **time** remains the primary quantity: the model is not
-inverted so that lap time is derived from car speed. That inversion is the
-territory of the #8 engine rewrite, where `speed` in units will be used to
-integrate progress per second.
+## Timestep engine and telemetry
+
+`RaceState.tick(dt)` advances all cars together (default: one second).
+Each car moves at `1 / (base_pace + lap_jitter)` laps per second. The
+integrator splits a tick at lap crossings and pit transitions, so a finish
+or a 20-second stop is not rounded to the nearest tick. Until a pit lane is
+modelled, a car stops at 99% of its scheduled pit lap, then drives the
+remaining distance to the line. Lap times are differences between crossings.
+
+`simulate_race()` returns `trace` and `events` alongside its lap summaries.
+`trace.t` is elapsed seconds from the start, including tick and transition
+boundaries. `progress`, `speed`, and `gap_ahead` are indexed by sample, then
+car. Progress is total laps travelled; speed applies from that sample until
+the next. Gaps are distance to the preceding car in classification order,
+converted to seconds using the follower's unobstructed pace (infinity for
+the leader). Finished cars remain at race distance, in finish order.
+
+Events have a kind, time, zero-based car index, and one-based lap. `Pass`
+also identifies the car passed (`other`). `LapCompleted`, `PitEntry`, and
+`PitExit` record transitions even between ticks. Cars can still pass freely;
+blocking, penalties, and overtaking aids are separate rules.
 
 ## RNG draw order
 
@@ -108,6 +125,7 @@ All parameters live in `race_simulator.simulate.RaceConfig`:
 |---|---|---|
 | `n_cars` | 22 | Grid size |
 | `n_laps` | 60 | Race distance |
+| `dt` | 1.0 | Simulation timestep (seconds) |
 | `base_mean_seconds` | 100.0 | Mean base lap time |
 | `base_sd_seconds` | 2.0 | Spread of car skill |
 | `lap_jitter_sd_seconds` | 0.5 | Per-lap timing noise |

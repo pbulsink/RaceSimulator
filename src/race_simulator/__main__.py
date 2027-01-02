@@ -28,6 +28,8 @@ def main() -> None:
                         help="Number of races for aggregate statistics")
     parser.add_argument("--speed", type=float, default=50.0,
                         help="Movie speed multiplier (simulated seconds per second)")
+    parser.add_argument("--dt", type=float, default=1.0,
+                        help="Simulation timestep in seconds (default: 1)")
     parser.add_argument("--no-movie", action="store_true",
                         help="Skip rendering the race movie")
     parser.add_argument("--no-save", action="store_true",
@@ -39,7 +41,7 @@ def main() -> None:
                         help="Directory for generated files")
     args = parser.parse_args()
 
-    config = RaceConfig()
+    config = RaceConfig(dt=args.dt)
     race_seed = args.race_seed if args.race_seed is not None else args.seed
     out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
